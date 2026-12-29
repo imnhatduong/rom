@@ -43,12 +43,19 @@ const doiCo=()=>{const r=document.documentElement; r.classList.toggle('xoay',rom
 addEventListener('resize',doiCo); doiCo();
 const CO={engine:9400140, rom:21646272, wasm:43699190}, tong=CO.engine+CO.rom; let da=0;
 // Tải từng tệp, báo phần trăm theo số byte đã nhận.
-async function tai(ten){
-  const r=await fetch(ten); if(!r.ok) throw Error('Không tải được '+ten+' ('+r.status+')');
-  const doc=r.body.getReader(), m=[];
-  for(;;){const {done,value}=await doc.read(); if(done) break; m.push(value); da+=value.length; nut.textContent='Đang tải '+Math.min(99,Math.round(da/tong*100))+'%';}
-  return new Blob(m);
+async function tai(ten,lan=1){
+  let nhan=0; const m=[];
+  try{
+    const r=await fetch(ten,lan>1?{cache:'reload'}:{}); if(!r.ok) throw Error('Không tải được '+ten+' ('+r.status+')');
+    const doc=r.body.getReader();
+    for(;;){const {done,value}=await doc.read(); if(done) break; m.push(value); nhan+=value.length; da+=value.length; if(!hong) nut.textContent='Đang tải '+Math.min(99,Math.round(da/tong*100))+'%';}
+    return new Blob(m);
+  }catch(e){ // mạng bị ngắt giữa chừng: bỏ phần dở, chờ chút rồi tải lại, tối đa 4 lần
+    da-=nhan; if(lan>=4) throw Error('Mạng yếu nên chưa tải xong game. Bấm "Tải lại" để thử lần nữa.');
+    await new Promise(x=>setTimeout(x,lan*1500)); return tai(ten,lan+1);
+  }
 }
+let hong=false;
 // Bộ máy Godot nén gzip; nếu máy chủ đã tự giải nén thì dùng luôn.
 async function giaiNen(b){
   const d=new Uint8Array(await b.slice(0,2).arrayBuffer());
@@ -59,8 +66,9 @@ const kho={}, goc=window.fetch.bind(window);
 window.fetch=(u,o)=>{const t=String(u&&u.url||u).split('/').pop().split('?')[0]; return kho[t]?Promise.resolve(new Response(kho[t],{headers:{'Content-Type':t.endsWith('wasm')?'application/wasm':'application/octet-stream'}})):goc(u,o)};
 Promise.all([tai('engine.bin').then(giaiNen),tai('rom.bin')]).then(([w,p])=>{
   kho['index.wasm']=w; kho['index.pck']=p; nut.disabled=false; nut.textContent='Chơi'; nut.focus();
-}).catch(loi);
+}).catch(e=>{hong=true; loi(e); nut.disabled=false; nut.textContent='Tải lại';});
 nut.onclick=()=>{
+  if(hong){location.reload(); return;}
   nut.disabled=true; nut.textContent='Đang mở…';
   if(dt.matches){ // Android: phủ kín màn hình và khoá ngang; iPhone không cho thì vẫn chơi bình thường
     const r=document.documentElement, f=r.requestFullscreen||r.webkitRequestFullscreen;
