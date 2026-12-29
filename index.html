@@ -49,7 +49,7 @@ async function tai(ten,lan=1){
     const r=await fetch(ten,lan>1?{cache:'reload'}:{}); if(!r.ok) throw Error('Không tải được '+ten+' ('+r.status+')');
     const doc=r.body.getReader();
     for(;;){const {done,value}=await doc.read(); if(done) break; m.push(value); nhan+=value.length; da+=value.length; if(!hong) nut.textContent='Đang tải '+Math.min(99,Math.round(da/tong*100))+'%';}
-    return new Blob(m);
+    const g=new Uint8Array(nhan); let vt=0; for(const x of m){g.set(x,vt); vt+=x.length;} return g;
   }catch(e){ // mạng bị ngắt giữa chừng: bỏ phần dở, chờ chút rồi tải lại, tối đa 4 lần
     da-=nhan; if(lan>=4) throw Error('Mạng yếu nên chưa tải xong game. Bấm "Tải lại" để thử lần nữa.');
     await new Promise(x=>setTimeout(x,lan*1500)); return tai(ten,lan+1);
@@ -57,13 +57,12 @@ async function tai(ten,lan=1){
 }
 let hong=false;
 // Bộ máy Godot nén gzip; nếu máy chủ đã tự giải nén thì dùng luôn.
-async function giaiNen(b){
-  const d=new Uint8Array(await b.slice(0,2).arrayBuffer());
-  return d[0]===31&&d[1]===139 ? new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).blob() : b;
+async function giaiNen(d){ // làm việc thẳng trong bộ nhớ, không qua Blob: cửa sổ ẩn danh hay giới hạn chỗ lưu Blob
+  return d[0]===31&&d[1]===139 ? new Uint8Array(await new Response(new Response(d).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : d;
 }
 const loi=e=>{nut.disabled=true;nut.textContent='Không mở được game';$('bia').style.display='flex';$('bia').querySelector('p').textContent=String(e&&e.message||e);console.error(e)};
 const kho={}, goc=window.fetch.bind(window);
-window.fetch=(u,o)=>{const t=String(u&&u.url||u).split('/').pop().split('?')[0]; return kho[t]?Promise.resolve(new Response(kho[t],{headers:{'Content-Type':t.endsWith('wasm')?'application/wasm':'application/octet-stream'}})):goc(u,o)};
+window.fetch=(u,o)=>{const t=String(u&&u.url||u).split('/').pop().split('?')[0]; const tep=kho[t]; delete kho[t]; return tep?Promise.resolve(new Response(tep,{headers:{'Content-Type':t.endsWith('wasm')?'application/wasm':'application/octet-stream'}})):goc(u,o)};
 Promise.all([tai('engine.bin').then(giaiNen),tai('rom.bin')]).then(([w,p])=>{
   kho['index.wasm']=w; kho['index.pck']=p; nut.disabled=false; nut.textContent='Chơi'; nut.focus();
 }).catch(e=>{hong=true; loi(e); nut.disabled=false; nut.textContent='Tải lại';});
