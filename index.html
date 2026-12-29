@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Rơm: Làng Rơm</title>
+<meta name="claude:search" content="Game đi cảnh đánh quái 2D chơi trên trình duyệt, mười màn có cốt truyện. Võ sĩ nhí tên Rơm chạy, nhảy, bay, lướt, tung chưởng, biến hình qua làng quê, rừng, đèo, bến sương, phố đèn, võ đài, thành cổ và con hẻm cũ, để tìm đường về nhà. Hình chibi viền đậm trên phông vẽ tay, tự lưu, có nút cảm ứng cho điện thoại. A side-scrolling anime action game with ten story stages in Vietnamese.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Rơm">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#12305c;color:#fff;color-scheme:dark;font:600 16px/1.4 'Baloo 2',system-ui,sans-serif;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;display:block;outline:0}
+#bia{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:14px;text-align:center;background:linear-gradient(#0d3f8ccc,#0d3f8c66 45%,#3a2008e6),url(nen.jpg) center/cover}
+h1{font-size:clamp(40px,14vh,92px);line-height:1;margin:0;color:#ffd978;text-shadow:0 4px 0 #6b2a12,0 8px 20px #0008}
+#bia p{margin:0;max-width:34em;text-shadow:0 1px 4px #000}
+#choi{min-height:54px;min-width:220px;padding:0 28px;border:3px solid #6b2a12;border-radius:14px;background:#ffd978;color:#4a1a0a;font:800 22px 'Baloo 2',system-ui,sans-serif;cursor:pointer;box-shadow:0 5px 0 #6b2a12}
+#choi:disabled{cursor:default;filter:saturate(.6)}
+#choi:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#phim{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center;max-width:700px;margin:0;padding:0;list-style:none;text-shadow:0 1px 4px #000}
+kbd{display:inline-block;min-width:28px;padding:0 7px;border-radius:6px;background:#fff;color:#2b1408;font:800 15px/26px 'Baloo 2',sans-serif;text-shadow:none}
+/* Máy đang cầm dọc: xoay cả game nằm ngang, khoá xoay màn hình vẫn chơi được */
+.xoay canvas,.xoay #bia{inset:auto;top:0!important;left:var(--w)!important;transform-origin:0 0;transform:rotate(90deg)}
+.xoay #bia{width:var(--h);height:var(--w)}
+.xoay h1{font-size:clamp(40px,14vw,92px)}
+#le{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+@media(pointer:coarse){#phim{display:none}}
+</style></head><body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="le"></div>
+<div id="bia"><h1>Rơm</h1><p>Mười màn, từ cọng rơm khô ở Làng Rơm tới siêu anh hùng ở Cổng Nắng. Game tự lưu trên máy này, lần sau mở lại chơi tiếp.</p>
+<button id="choi" disabled>Đang tải 0%</button>
+<ul id="phim"><li><kbd>A</kbd> <kbd>D</kbd> đi</li><li><kbd>W</kbd> nhảy</li><li><kbd>S</kbd> hạ xuống, đứng yên giữ để hồi sức</li><li><kbd>J</kbd> đấm</li><li><kbd>K</kbd> chưởng</li><li><kbd>E</kbd> nói chuyện</li><li><kbd>C</kbd> nâng chỉ số</li><li><kbd>Esc</kbd> tạm dừng</li><li>Chiêu mới mở dần theo nhiệm vụ</li></ul></div>
+<script src="godot.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), nut=$('choi'), cv=$('canvas');
+// Điện thoại: game luôn nằm ngang. Cầm dọc thì trang xoay hình 90 độ, godot.js (đã vá) đổi toạ độ chạm theo.
+const dt=matchMedia('(pointer:coarse)');
+window.romXoay=()=>dt.matches&&innerHeight>innerWidth;
+window.romCo=()=>romXoay()?[innerHeight,innerWidth]:[innerWidth,innerHeight];
+window.romDPR=()=>dt.matches?2:9;
+// Phần bị tai thỏ che ở hai đầu, tính theo tỉ lệ chiều ngang của game.
+window.romAnToan=()=>{const c=getComputedStyle($('le')), v=k=>parseFloat(c['padding'+k])||0, w=romCo()[0]; return JSON.stringify((romXoay()?[v('Top'),v('Bottom')]:[v('Left'),v('Right')]).map(x=>x/w));};
+const doiCo=()=>{const r=document.documentElement; r.classList.toggle('xoay',romXoay()); r.style.setProperty('--w',innerWidth+'px'); r.style.setProperty('--h',innerHeight+'px');};
+addEventListener('resize',doiCo); doiCo();
+const CO={engine:9400140, rom:21646272, wasm:43699190}, tong=CO.engine+CO.rom; let da=0;
+// Tải từng tệp, báo phần trăm theo số byte đã nhận.
+async function tai(ten){
+  const r=await fetch(ten); if(!r.ok) throw Error('Không tải được '+ten+' ('+r.status+')');
+  const doc=r.body.getReader(), m=[];
+  for(;;){const {done,value}=await doc.read(); if(done) break; m.push(value); da+=value.length; nut.textContent='Đang tải '+Math.min(99,Math.round(da/tong*100))+'%';}
+  return new Blob(m);
+}
+// Bộ máy Godot nén gzip; nếu máy chủ đã tự giải nén thì dùng luôn.
+async function giaiNen(b){
+  const d=new Uint8Array(await b.slice(0,2).arrayBuffer());
+  return d[0]===31&&d[1]===139 ? new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).blob() : b;
+}
+const loi=e=>{nut.disabled=true;nut.textContent='Không mở được game';$('bia').style.display='flex';$('bia').querySelector('p').textContent=String(e&&e.message||e);console.error(e)};
+const kho={}, goc=window.fetch.bind(window);
+window.fetch=(u,o)=>{const t=String(u&&u.url||u).split('/').pop().split('?')[0]; return kho[t]?Promise.resolve(new Response(kho[t],{headers:{'Content-Type':t.endsWith('wasm')?'application/wasm':'application/octet-stream'}})):goc(u,o)};
+Promise.all([tai('engine.bin').then(giaiNen),tai('rom.bin')]).then(([w,p])=>{
+  kho['index.wasm']=w; kho['index.pck']=p; nut.disabled=false; nut.textContent='Chơi'; nut.focus();
+}).catch(loi);
+nut.onclick=()=>{
+  nut.disabled=true; nut.textContent='Đang mở…';
+  if(dt.matches){ // Android: phủ kín màn hình và khoá ngang; iPhone không cho thì vẫn chơi bình thường
+    const r=document.documentElement, f=r.requestFullscreen||r.webkitRequestFullscreen;
+    try{Promise.resolve(f&&f.call(r,{navigationUI:'hide'})).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});}catch{}
+  }
+  const may=new Engine({args:[],canvasResizePolicy:2,executable:'index',mainPack:'index.pck',experimentalVK:false,fileSizes:{'index.pck':CO.rom,'index.wasm':CO.wasm},focusCanvas:true,gdextensionLibs:[],canvas:cv});
+  may.startGame().then(()=>{$('bia').style.display='none'; cv.focus();}).catch(loi);
+};
+cv.addEventListener('pointerdown',()=>cv.focus());
+for(const k of ['contextmenu','gesturestart','dblclick']) document.addEventListener(k,e=>e.preventDefault());
+}
+</script></body></html>
